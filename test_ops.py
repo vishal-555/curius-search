@@ -124,15 +124,19 @@ def test_deploy_rolls_forward_then_rolls_back(tmp_path):
     origin, work, app = tmp_path / "origin.git", tmp_path / "work", tmp_path / "app"
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     git(tmp_path, "clone", "-q", str(origin), str(work))
+    git(work, "symbolic-ref", "HEAD", "refs/heads/main")  # whatever the machine's default branch is
     git(work, "config", "user.email", "test@example.com")
     git(work, "config", "user.name", "test")
     (work / "deploy").mkdir()
     shutil.copy(ROOT / "deploy" / "deploy.sh", work / "deploy" / "deploy.sh")
+    commits = []
 
     def commit(health):  # the fake API is healthy when the checked-out file says "ok"
+        commits.append(health)
         (work / "health_state").write_text(health)
+        (work / "version").write_text(str(len(commits)))  # every commit changes something
         git(work, "add", "-A")
-        git(work, "commit", "-q", "-m", f"health {health}")
+        git(work, "commit", "-q", "-m", f"commit {len(commits)}: health {health}")
         git(work, "push", "-q", "origin", "main")
         return git(work, "rev-parse", "HEAD")
 
