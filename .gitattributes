@@ -1,0 +1,4 @@
+# Shell scripts and systemd units run on Linux: always LF line endings
+*.sh text eol=lf
+deploy/systemd/* text eol=lf
+*.yml text eol=lf

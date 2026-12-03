@@ -1,0 +1,16 @@
+[Unit]
+Description=Curius daily update: new saves from Curius, new vectors, API reload
+After=network-online.target curius-api.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/curius
+Environment=HF_HUB_OFFLINE=1
+EnvironmentFile=-/home/ubuntu/curius/.ops.env
+ExecStart=/home/ubuntu/curius/deploy/run_update.sh daily
+# The API comes first: lower CPU priority for the batch work
+Nice=10
+CPUWeight=20
+TimeoutStartSec=6h

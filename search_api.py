@@ -17,6 +17,7 @@ Settings come from environment variables (all optional):
     MAX_CONCURRENT      embeddings at once, also the number of model copies (2)
     RATE_PER_MIN, RATE_PER_DAY   per visitor (12, 300)
     RELOAD_CHECK_S      seconds between checks for a newer manifest.json from update_index.py (60, 0 = never)
+    STATUS_FILE         result of the last data update, written by deploy/run_update.sh (data/last_update.json)
 
 Prod: every request must arrive through cloudflared, which sets CF-Connecting-IP. The rate limit
 uses that header. Dev: falls back to the connection IP, and CORS allows http://localhost.
@@ -66,6 +67,7 @@ class Settings:
     fp16_chunk: int = 20_000
     snippet_chars: int = 280
     reload_check_s: float = 60.0
+    status_file: Path = ROOT / "data" / "last_update.json"
 
     @classmethod
     def from_env(cls):
@@ -81,6 +83,7 @@ class Settings:
             rate_per_day=int(e("RATE_PER_DAY", 300)),
             queue_wait_s=float(e("QUEUE_WAIT_S", 0)),
             reload_check_s=float(e("RELOAD_CHECK_S", 60)),
+            status_file=Path(e("STATUS_FILE", ROOT / "data" / "last_update.json")),
         )
 
 
@@ -98,6 +101,20 @@ def normalize_query(q, max_chars):
 def is_curius_url(url):
     host = urlsplit((url or "").strip()).netloc.lower().split(":")[0].removeprefix("www.")
     return host == "curius.app" or host.endswith(".curius.app")
+
+
+def read_update_status(path):
+    """The last data update's result from deploy/run_update.sh, or None. Shown by /health so the
+    uptime workflow can tell when the nightly update stops working."""
+    import json
+
+    try:
+        d = json.loads(Path(path).read_text())
+    except Exception:
+        return None
+    if not isinstance(d, dict):
+        return None
+    return {k: d.get(k) for k in ("status", "mode", "finished_at", "last_success_at")}
 
 
 def short_snippet(text, max_chars):
@@ -406,7 +423,11 @@ def create_app(settings=None, engine=None):
     def health():
         if not eng.ready:
             return JSONResponse({"status": "loading"}, status_code=503)
-        return {"status": "ok", "articles": int(eng.matrix.shape[0]), "vectors": s.vec_dtype}
+        body = {"status": "ok", "articles": int(eng.matrix.shape[0]), "vectors": s.vec_dtype}
+        last = read_update_status(s.status_file)
+        if last:
+            body["last_update"] = last
+        return body
 
     @app.get("/search")
     def search(request: Request, q: str = Query(..., min_length=1, max_length=5000)):

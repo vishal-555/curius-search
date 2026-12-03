@@ -8,3 +8,4 @@ d1_export/
 *.npy
 *.pyc
 HANDOFF.md
+.ops.env

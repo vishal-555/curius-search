@@ -1,0 +1,11 @@
+[Unit]
+Description=Curius deploy: install a new commit from GitHub main if its CI passed
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/curius
+ExecStart=/home/ubuntu/curius/deploy/deploy.sh
+TimeoutStartSec=20min

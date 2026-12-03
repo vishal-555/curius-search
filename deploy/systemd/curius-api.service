@@ -1,0 +1,16 @@
+[Unit]
+Description=Curius search API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/curius
+Environment=HF_HUB_OFFLINE=1 APP_ENV=prod MAX_CONCURRENT=1 TORCH_THREADS=2 QUEUE_WAIT_S=2
+EnvironmentFile=-/home/ubuntu/curius/.ops.env
+ExecStart=/home/ubuntu/curius/.venv/bin/python -m uvicorn search_api:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

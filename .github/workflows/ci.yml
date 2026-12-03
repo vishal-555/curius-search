@@ -1,0 +1,32 @@
+name: ci
+
+# The VM deploys a commit on main only after this job passes on it (deploy/deploy.sh asks GitHub).
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the light dependencies (the fast tests never load the model, so no torch)
+        run: pip install "numpy>=2.0" "fastapi>=0.115" "httpx>=0.27" "pytest>=8.0" "requests>=2.32"
+
+      - name: Compile every Python file
+        run: python -m compileall -q -x '(^|/)(\.venv|data)(/|$)' .
+
+      - name: Check shell script syntax
+        run: for f in deploy/*.sh; do bash -n "$f"; done
+
+      - name: Fast tests (synthetic index, fake API, temporary git repos)
+        run: python -m pytest -q test_update_index.py test_ops.py

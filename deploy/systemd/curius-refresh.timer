@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Curius weekly refresh on Sundays
+
+[Timer]
+# VM local time (Asia/Kolkata); waits for the daily update if it is still running
+OnCalendar=Sun *-*-* 05:00:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

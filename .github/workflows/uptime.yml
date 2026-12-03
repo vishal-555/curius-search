@@ -1,0 +1,58 @@
+name: uptime
+
+# Checks the live search every 15 minutes. GitHub emails the repo owner when a run fails.
+# GitHub switches off scheduled workflows in public repos after 60 days without a commit;
+# if that happens, re-enable "uptime" on the repo's Actions tab.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/uptime.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: API health (3 tries a minute apart, so a deploy restart is not an alert)
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS -m 20 -o health.json https://api.vishal.fast/health; then cat health.json; echo; exit 0; fi
+            echo "try $i failed"
+            sleep 60
+          done
+          echo "::error::https://api.vishal.fast/health failed 3 times"
+          exit 1
+
+      - name: Index size and nightly data update
+        run: |
+          python3 - <<'EOF'
+          import datetime as dt, json, sys
+
+          h = json.load(open("health.json"))
+          errors = []
+          if h.get("status") != "ok":
+              errors.append(f"status is {h.get('status')}")
+          if h.get("articles", 0) < 200000:
+              errors.append(f"only {h.get('articles')} articles in the index")
+          last = h.get("last_update") or {}
+          if not last.get("last_success_at"):
+              print("::warning::no successful data update recorded yet")
+          else:
+              when = dt.datetime.fromisoformat(last["last_success_at"].replace("Z", "+00:00"))
+              hours = (dt.datetime.now(dt.timezone.utc) - when).total_seconds() / 3600
+              print(f"{h['articles']:,} articles; last successful update {hours:.1f} h ago; last run: {last.get('status')}")
+              if hours > 36:
+                  errors.append(f"no successful data update for {hours:.0f} hours (last run: {last.get('status')})")
+          for e in errors:
+              print(f"::error::{e}")
+          sys.exit(1 if errors else 0)
+          EOF
+
+      - name: Search page
+        run: curl -fsS -m 20 -o /dev/null -w "vishal.fast/curius HTTP %{http_code}\n" https://vishal.fast/curius

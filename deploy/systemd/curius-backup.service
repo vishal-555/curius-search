@@ -1,0 +1,9 @@
+[Unit]
+Description=Curius nightly backup of the database and a snapshot of the vectors
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/curius
+ExecStart=/home/ubuntu/curius/deploy/backup.sh
+Nice=10

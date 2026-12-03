@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the Curius data every night, before the daily update
+
+[Timer]
+# VM local time (Asia/Kolkata)
+OnCalendar=*-*-* 02:45:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
