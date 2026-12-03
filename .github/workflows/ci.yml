@@ -29,4 +29,6 @@ jobs:
         run: for f in deploy/*.sh; do bash -n "$f"; done
 
       - name: Fast tests (synthetic index, fake API, temporary git repos)
-        run: python -m pytest -q test_update_index.py test_ops.py
+        env:
+          REQUIRE_SHELL_TESTS: "1"  # the deploy, update and backup script tests must run here
+        run: python -m pytest -q -rs test_update_index.py test_ops.py

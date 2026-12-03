@@ -30,10 +30,10 @@ ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT / "deploy"))
 import ci_status  # noqa: E402
 
-needs_posix = pytest.mark.skipif(
-    os.name == "nt" or not all(shutil.which(t) for t in ("bash", "git", "curl", "flock")),
-    reason="needs bash, git, curl and flock (Linux)",
-)
+SHELL_OK = os.name != "nt" and all(shutil.which(t) for t in ("bash", "git", "curl", "flock"))
+if os.environ.get("REQUIRE_SHELL_TESTS") == "1" and not SHELL_OK:  # set in CI: never skip silently there
+    raise RuntimeError("REQUIRE_SHELL_TESTS=1 but bash, git, curl or flock is missing")
+needs_posix = pytest.mark.skipif(not SHELL_OK, reason="needs bash, git, curl and flock (Linux)")
 
 
 # ---------------------------------------------------------------------------
